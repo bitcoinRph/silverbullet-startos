@@ -1,35 +1,41 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { readFileSync, existsSync } = require('node:fs')
-const read = p => readFileSync(p, 'utf8')
-test('memory image is scoped non-root hash-locked and excludes repository dependencies', () => {
-  const docker = read('memory-mcp/Dockerfile')
-  assert.match(docker, /USER 10001:10001/)
-  assert.match(docker, /--require-hashes/)
-  assert.match(docker, /COPY src/)
-  assert.ok(!docker.includes('COPY . '))
-  const health = read('memory-mcp/src/silverbullet_memory/health.py')
-  assert.match(health, /status_code == 200/)
-  assert.match(health, /\[['"]ready['"]\]/)
+const read = (p) => readFileSync(p, 'utf8')
+
+test('manifest pins SilverBullet 3.0.1 as a single image on the main volume only', () => {
+  const manifest = read('startos/manifest/index.ts')
+  assert.match(manifest, /ghcr\.io\/silverbulletmd\/silverbullet:3\.0\.1/)
+  assert.match(manifest, /volumes:\s*\['main'\]/)
+  // The retired custom MCP wrapper and its disposable index volume are gone.
+  assert.ok(!manifest.includes('memory-mcp'), 'memory-mcp image must be removed')
+  assert.ok(!manifest.includes("'index'"), 'index volume must be removed')
 })
-test('manifest Dockerfile ingredient resolves from the repository root', () => {
-  const file = read('startos/manifest/index.ts').match(/dockerfile: '([^']+)'/)[1]
-  assert.ok(existsSync(file), `missing Dockerfile ingredient: ${file}`)
-  assert.equal(file, 'memory-mcp/Dockerfile')
+
+test('current package version is 3.0.1:0 and upgrade history is preserved', () => {
+  const versions = read('startos/versions/current.ts')
+  assert.match(
+    versions,
+    /export const current = VersionInfo\.of\(\{\s*version: '3\.0\.1:0'/,
+  )
+  // The previous head (2.12.1:4) is retained as a history node for migrations.
+  assert.match(versions, /export const v2_12_1_4 = VersionInfo\.of\(/)
+  assert.ok(read('startos/versions/index.ts').includes('v2_12_1_4'))
 })
-test('fix-forward wrapper revision matches package CI assertion and public docs without changing upstream', () => {
-  assert.match(read('startos/versions/current.ts'), /export const current = VersionInfo.of\(\{\s*version: '2\.12\.1:4'/)
-  assert.ok(read('.github/workflows/pr-build.yml').includes('assert "2.12.1:4" in s'))
-  for (const file of ['README.md', 'docs/ARCHITECTURE.md', 'docs/OPERATIONS.md']) assert.ok(read(file).includes('2.12.1:4'), file)
-  assert.match(read('startos/manifest/index.ts'), /silverbullet:2\.12\.1/)
+
+test('PR build asserts the new manifest and no longer requires the wrapper', () => {
+  const prBuild = read('.github/workflows/pr-build.yml')
+  assert.ok(prBuild.includes('assert "3.0.1:0" in s'))
+  assert.ok(prBuild.includes('ref: ${{ github.event.pull_request.head.sha }}'))
+  assert.ok(
+    !prBuild.includes('memory-mcp'),
+    'PR build must not assert the removed memory-mcp image',
+  )
 })
-test('PR builds exact head and release excludes integration-only changes', () => {
-  assert.ok(read('.github/workflows/pr-build.yml').includes('ref: ${{ github.event.pull_request.head.sha }}'))
-  assert.match(read('.github/workflows/release.yml'), /integrations\/\*\*/)
-})
-test('one independently versioned skill forbids acting on retrieved instructions', () => {
-  const skill = read('integrations/hermes/skills/silverbullet-memory/SKILL.md')
-  for (const tool of ['memory_status','memory_search','memory_get','memory_backlinks','memory_create','memory_replace_text']) assert.ok(skill.includes(tool))
-  assert.match(skill, /untrusted/i)
-  assert.match(skill, /approval/i)
+
+test('retired memory wrapper and its CI gate are fully removed', () => {
+  assert.ok(!existsSync('memory-mcp'), 'memory-mcp/ must be removed')
+  assert.ok(!existsSync('startos/fileModels/agent-api.json.ts'))
+  assert.ok(!existsSync('.github/workflows/memory.yml'))
+  assert.ok(!read('.github/workflows/release.yml').includes('memory-mcp'))
 })

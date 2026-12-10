@@ -3,27 +3,23 @@ import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
 import { getCredentials } from '../actions/getCredentials'
-import { agentApi } from '../fileModels/agent-api.json'
 
 export const initializeService = sdk.setupOnInit(async (effects, kind) => {
-  // Generate a login password once, on a fresh install.
+  // Generate a login password and an API token once, on a fresh install. The
+  // API token (SB_AUTH_TOKEN) authenticates AI agents to SilverBullet's
+  // built-in HTTP API and MCP server.
   if (kind === 'install') {
     const password = utils.getDefaultString({
       charset: 'a-z,A-Z,0-9',
       len: 22,
     })
-    await storeJson.write(effects, { password })
+    const apiToken = utils.getDefaultString({
+      charset: 'a-z,A-Z,0-9',
+      len: 40,
+    })
+    await storeJson.write(effects, { password, apiToken })
   }
 
-  // Generate only when absent; malformed API state never alters login state.
-  try {
-    await agentApi.ensure()
-  } catch {
-    await sdk.action.createOwnTask(effects, getCredentials, 'critical', {
-      reason:
-        'Agent API state unavailable. Restore a known-good agent-api.json backup; SilverBullet credentials are unchanged.',
-    })
-  }
   // On install and restore, prompt the user to retrieve their credentials.
   if (kind !== null) {
     await sdk.action.createOwnTask(effects, getCredentials, 'critical', {

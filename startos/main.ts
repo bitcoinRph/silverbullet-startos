@@ -3,15 +3,17 @@ import { sdk } from './sdk'
 import { spaceDir, uiPort, username } from './utils'
 import { storeJson } from './fileModels/store.json'
 import { getCredentials } from './actions/getCredentials'
-import { agentApi } from './fileModels/agent-api.json'
 
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting SilverBullet'))
 
   // Never launch without auth, including after a damaged/incomplete restore.
   let password: string | null | undefined
+  let apiToken: string | null | undefined
   try {
-    password = await storeJson.read((s) => s.password).const(effects)
+    const store = await storeJson.read((s) => s).const(effects)
+    password = store?.password
+    apiToken = store?.apiToken
     // Upstream AuthConfig::try_parse splits SB_USER at the FIRST colon:
     // colons are valid in passwords, but not in the username. NUL cannot be
     // represented in an exec environment. Reject blank credentials, not spaces
@@ -39,13 +41,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
     )
   }
 
-  const api = await agentApi.read().catch(async () => {
-    await sdk.action.createOwnTask(effects, getCredentials, 'critical', {
-      reason:
-        'Agent API unavailable. Restore a known-good agent-api.json backup. SilverBullet login and notes are unchanged; the Agent API remains closed.',
-    })
-    return null
-  })
   const appSub = await sdk.SubContainer.of(
     effects,
     { imageId: 'silverbullet' },
@@ -58,7 +53,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     'silverbullet-sub',
   )
 
-  const daemons = sdk.Daemons.of(effects).addDaemon('primary', {
+  return sdk.Daemons.of(effects).addDaemon('primary', {
     subcontainer: appSub,
     exec: {
       // The upstream image's entrypoint launches the server; configure it via SB_* env.
@@ -70,8 +65,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
         SB_PORT: String(uiPort),
         SB_FOLDER: spaceDir,
         SB_USER: `${username}:${password}`,
+        // The experimental Chromium-backed Runtime API stays off; it is not
+        // needed for notes, the file API, or the MCP server, and saves memory.
         SB_RUNTIME_API: '0',
-        ...(api?.enabled ? { SB_AUTH_TOKEN: api.silverbulletApiToken } : {}),
+        // Administrator API token for SilverBullet's built-in HTTP API and MCP
+        // server. SilverBullet's MCP server is enabled by default (SB_MCP=0
+        // would disable it); it is left on so AI agents can read and write the
+        // space over the /.mcp (OAuth 2.1) endpoint, served on this same port.
+        ...(apiToken ? { SB_AUTH_TOKEN: apiToken } : {}),
       },
     },
     ready: {
@@ -89,45 +90,5 @@ export const main = sdk.setupMain(async ({ effects }) => {
       },
     },
     requires: [],
-  })
-  if (!api?.enabled) return daemons
-  const memorySub = await sdk.SubContainer.of(
-    effects,
-    { imageId: 'memory-mcp' },
-    sdk.Mounts.of().mountVolume({
-      volumeId: 'index',
-      subpath: null,
-      mountpoint: '/index',
-      readonly: false,
-    }),
-    'memory-sub',
-  )
-  await memorySub.execFail(['chown', '10001:10001', '/index'], { user: 'root' })
-  return daemons.addDaemon('memory-mcp', {
-    subcontainer: memorySub,
-    exec: {
-      command: sdk.useEntrypoint(),
-      user: '10001:10001',
-      sigtermTimeout: 10000,
-      env: {
-        SB_BASE_URL: 'http://127.0.0.1:3000',
-        SB_API_TOKEN: api.silverbulletApiToken,
-        MCP_READ_TOKEN: api.mcpReadToken,
-        MCP_WRITE_TOKEN: api.mcpWriteToken,
-        MEMORY_INDEX: '/index/memory.sqlite',
-        MCP_ALLOWED_HOSTS: JSON.stringify(api.allowedHosts),
-        MCP_ALLOWED_ORIGINS: JSON.stringify(api.allowedOrigins),
-      },
-    },
-    ready: {
-      display: 'Memory index',
-      fn: () =>
-        sdk.healthCheck.runHealthScript(
-          ['python', '-m', 'silverbullet_memory.health'],
-          memorySub,
-          { timeout: 5000, errorMessage: 'Memory index not ready' },
-        ),
-    },
-    requires: ['primary'],
   })
 })
