@@ -5,13 +5,19 @@ import { storeJson } from '../fileModels/store.json'
 import { getCredentials } from '../actions/getCredentials'
 
 export const initializeService = sdk.setupOnInit(async (effects, kind) => {
-  // Generate a login password once, on a fresh install.
+  // Generate a login password and an API token once, on a fresh install.
+  // The API token (SB_AUTH_TOKEN) authenticates AI agents to SilverBullet's
+  // HTTP API and built-in MCP server.
   if (kind === 'install') {
     const password = utils.getDefaultString({
       charset: 'a-z,A-Z,0-9',
       len: 22,
     })
-    await storeJson.write(effects, { password })
+    const apiToken = utils.getDefaultString({
+      charset: 'a-z,A-Z,0-9',
+      len: 40,
+    })
+    await storeJson.write(effects, { password, apiToken })
   }
 
   // On install and restore, prompt the user to retrieve their credentials.

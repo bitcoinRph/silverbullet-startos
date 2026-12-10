@@ -1,13 +1,16 @@
 import { i18n } from './i18n'
 import { sdk } from './sdk'
-import { spaceDir, uiPort, username } from './utils'
+import { dataDir, uiPort, username } from './utils'
 import { storeJson } from './fileModels/store.json'
 
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting SilverBullet'))
 
-  // Read the generated login password so we can enable SilverBullet's auth.
-  const password = await storeJson.read((s) => s.password).const(effects)
+  // Read the generated login password and API token so we can enable
+  // SilverBullet's auth and its HTTP API / MCP server.
+  const store = await storeJson.read((s) => s).const(effects)
+  const password = store?.password
+  const apiToken = store?.apiToken
 
   const appSub = await sdk.SubContainer.of(
     effects,
@@ -15,7 +18,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     sdk.Mounts.of().mountVolume({
       volumeId: 'main',
       subpath: 'space',
-      mountpoint: spaceDir,
+      mountpoint: dataDir,
       readonly: false,
     }),
     'silverbullet-sub',
@@ -29,8 +32,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       env: {
         SB_HOSTNAME: '0.0.0.0',
         SB_PORT: String(uiPort),
-        SB_FOLDER: spaceDir,
+        SB_FOLDER: dataDir,
+        // Enable authentication (required for the API token and MCP accounts).
         ...(password ? { SB_USER: `${username}:${password}` } : {}),
+        // Administrator API token for the HTTP API and the built-in MCP server.
+        ...(apiToken ? { SB_AUTH_TOKEN: apiToken } : {}),
+        // SilverBullet's MCP server is enabled by default (SB_MCP=0 disables it);
+        // it is left on so AI agents can connect at the /.mcp endpoint.
       },
     },
     ready: {
