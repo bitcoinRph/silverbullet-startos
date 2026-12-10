@@ -10,16 +10,10 @@ export const manifest = setupManifest({
   marketingUrl: 'https://silverbullet.md',
   donationUrl: null,
   description: { short, long },
-  volumes: ['main', 'index'],
+  volumes: ['main'],
   images: {
     silverbullet: {
-      source: { dockerTag: 'ghcr.io/silverbulletmd/silverbullet:2.12.1' },
-      arch: ['x86_64', 'aarch64'],
-    },
-    'memory-mcp': {
-      source: {
-        dockerBuild: { dockerfile: 'memory-mcp/Dockerfile', workdir: 'memory-mcp' },
-      },
+      source: { dockerTag: 'ghcr.io/silverbulletmd/silverbullet:3.0.1' },
       arch: ['x86_64', 'aarch64'],
     },
   },

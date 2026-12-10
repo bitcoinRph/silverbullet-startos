@@ -1,4 +1,5 @@
-import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
+import { IMPOSSIBLE, utils, VersionInfo } from '@start9labs/start-sdk'
+import { storeJson } from '../fileModels/store.json'
 
 export const v2_9_0_0 = VersionInfo.of({
   version: '2.9.0:0',
@@ -55,7 +56,7 @@ export const v2_11_0_0 = VersionInfo.of({
   },
 })
 
-export const current = VersionInfo.of({
+export const v2_12_1_4 = VersionInfo.of({
   version: '2.12.1:4',
   releaseNotes: {
     en_US:
@@ -65,6 +66,37 @@ export const current = VersionInfo.of({
     up: async () => {},
     // :3 ignores retry marker contents; canonical state and index schema are unchanged.
     down: async () => {},
+  },
+})
+
+export const current = VersionInfo.of({
+  version: '3.0.1:0',
+  releaseNotes: {
+    en_US:
+      'Updates SilverBullet to 3.0.1 and adopts its built-in HTTP API and MCP (Model Context Protocol) server so AI agents can read and WRITE your space. Replaces the previous read-only memory wrapper and its separate index volume with SilverBullet’s own OAuth 2.1 MCP endpoint and token-authenticated file API on the web interface port. A random API token is generated on upgrade — retrieve it with the "Get Credentials" action.',
+    es_ES:
+      'Actualiza SilverBullet a 3.0.1 y adopta su API HTTP y servidor MCP (Model Context Protocol) integrados para que los agentes de IA puedan leer y ESCRIBIR en tu espacio. Sustituye el anterior envoltorio de memoria de solo lectura y su volumen de índice por el propio punto de conexión MCP con OAuth 2.1 de SilverBullet y su API de archivos autenticada por token en el puerto de la interfaz web. Se genera un token de API aleatorio al actualizar: recupéralo con la acción "Obtener credenciales".',
+    de_DE:
+      'Aktualisiert SilverBullet auf 3.0.1 und nutzt dessen integrierte HTTP-API und den MCP-Server (Model Context Protocol), damit KI-Agenten Ihren Bereich lesen und SCHREIBEN können. Ersetzt den bisherigen schreibgeschützten Memory-Wrapper und sein separates Index-Volume durch SilverBullets eigenen OAuth-2.1-MCP-Endpunkt und die token-authentifizierte Datei-API am Port der Weboberfläche. Beim Upgrade wird ein zufälliges API-Token erzeugt – rufen Sie es mit der Aktion „Zugangsdaten abrufen" ab.',
+    pl_PL:
+      'Aktualizuje SilverBullet do 3.0.1 i wykorzystuje jego wbudowane API HTTP oraz serwer MCP (Model Context Protocol), aby agenci AI mogli odczytywać i ZAPISYWAĆ Twoją przestrzeń. Zastępuje poprzedni tylko-do-odczytu wrapper pamięci i jego osobny wolumen indeksu własnym punktem MCP z OAuth 2.1 oraz API plików uwierzytelnianym tokenem na porcie interfejsu webowego. Podczas aktualizacji generowany jest losowy token API — pobierz go akcją „Pobierz dane logowania".',
+    fr_FR:
+      'Met à jour SilverBullet vers 3.0.1 et adopte son API HTTP et son serveur MCP (Model Context Protocol) intégrés afin que les agents IA puissent lire et ÉCRIRE dans votre espace. Remplace l’ancien wrapper de mémoire en lecture seule et son volume d’index distinct par le point de terminaison MCP OAuth 2.1 propre à SilverBullet et son API de fichiers authentifiée par jeton sur le port de l’interface web. Un jeton d’API aléatoire est généré lors de la mise à jour — récupérez-le avec l’action « Obtenir les identifiants ».',
+  },
+  migrations: {
+    // Pre-3.x installs have no API token: generate one so SilverBullet's HTTP
+    // API and built-in MCP server have an administrator token after the upgrade.
+    // The retired agent-api.json and the removed index volume need no cleanup:
+    // the volume is dropped by the manifest and the leftover file is ignored.
+    up: async ({ effects }) => {
+      const store = await storeJson.read((s) => s).once()
+      if (store && !store.apiToken) {
+        await storeJson.merge(effects, {
+          apiToken: utils.getDefaultString({ charset: 'a-z,A-Z,0-9', len: 40 }),
+        })
+      }
+    },
+    down: IMPOSSIBLE,
   },
 })
 

@@ -54,8 +54,6 @@ async function fixture(raw) {
   storeJson.path = path.join(root, 'store.json')
   await fs.rm(storeJson.path, { force: true })
   if (raw !== undefined) await fs.writeFile(storeJson.path, raw)
-  // Independent, disabled API fixture; all existing login assertions stay intact.
-  await require('../startos/fileModels/agent-api.json.ts').agentApi.ensure()
   utils.username = 'admin'
   subcontainers = []
   daemons = []
@@ -123,7 +121,7 @@ for (const password of [
   'alphaNumeric123',
   'a:b:c',
   '  meaningful whitespace  ',
-  'unicode-\u00e9-\ud83d\udd12',
+  'unicode-é-🔒',
 ])
   test('preserves valid credentials byte-for-byte', async () => {
     const raw = JSON.stringify({ password })
@@ -133,10 +131,21 @@ for (const password of [
     assert.equal(daemons[0].exec.env.SB_USER, `admin:${password}`)
     assert.equal(daemons[0].exec.runAsInit, true)
     assert.equal(daemons[0].exec.env.SB_FOLDER, '/data')
+    assert.equal(daemons[0].exec.env.SB_RUNTIME_API, '0')
+    // No stored API token in this fixture, so none is injected.
+    assert.equal(daemons[0].exec.env.SB_AUTH_TOKEN, undefined)
     assert.equal(subcontainers[0][2].build()[0].options.subpath, 'space')
     assert.equal(tasks.length, 0)
     assert.equal(await fs.readFile(storeJson.path, 'utf8'), raw)
   })
+test('injects the stored API token as SB_AUTH_TOKEN for the built-in API/MCP', async () => {
+  const raw = JSON.stringify({ password: 'valid-secret', apiToken: 'TOKEN123' })
+  await fixture(raw)
+  await main({ effects })
+  assert.equal(daemons.length, 1)
+  assert.equal(daemons[0].exec.env.SB_AUTH_TOKEN, 'TOKEN123')
+  assert.equal(await fs.readFile(storeJson.path, 'utf8'), raw)
+})
 test('restore and rebuild never replace a valid store; changed password reaches next launch', async () => {
   await fixture('{"password":"original-test-secret"}')
   const before = await fs.readFile(storeJson.path, 'utf8')
@@ -149,11 +158,13 @@ test('restore and rebuild never replace a valid store; changed password reaches 
   assert.equal(daemons[0].exec.env.SB_USER, 'admin:original-test-secret')
   assert.equal(daemons[1].exec.env.SB_USER, 'admin:changed:test-secret')
 })
-test('fresh install still generates credentials accepted by startup', async () => {
+test('fresh install generates a login password and API token accepted by startup', async () => {
   await fixture()
   await initializeService.init(effects, 'install')
-  const password = await storeJson.read((s) => s.password).once()
-  assert.match(password, /^[A-Za-z0-9]{22}$/)
+  const store = await storeJson.read((s) => s).once()
+  assert.match(store.password, /^[A-Za-z0-9]{22}$/)
+  assert.match(store.apiToken, /^[A-Za-z0-9]{40}$/)
   await main({ effects })
-  assert.equal(daemons[0].exec.env.SB_USER, `admin:${password}`)
+  assert.equal(daemons[0].exec.env.SB_USER, `admin:${store.password}`)
+  assert.equal(daemons[0].exec.env.SB_AUTH_TOKEN, store.apiToken)
 })
