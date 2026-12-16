@@ -4,12 +4,12 @@ import { uiPort } from './utils'
 
 export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
   const uiMulti = sdk.MultiHost.of(effects, 'ui-multi')
-  const uiMultiOrigin = await uiMulti.bindPort(uiPort, {
-    protocol: 'http',
-  })
-  // One interface serves everything on this port: the web UI, the HTTP file
-  // API (/.fs), and the built-in MCP server (/.mcp). No separate interface is
-  // needed for AI agents.
+  // StartOS terminates TLS and, for http binds, adds X-Forwarded-Proto: https.
+  // SilverBullet derives each address's OAuth issuer and secure cookies from
+  // that, so every address (.local, .onion, IP, domain) gets a correct
+  // https://<address>/.mcp without pinning a single primaryUrl.
+  const origin = await uiMulti.bindPort(uiPort, { protocol: 'http' })
+
   const ui = sdk.createInterface(effects, {
     name: i18n('Web UI'),
     id: 'ui',
@@ -22,7 +22,21 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
     query: {},
   })
 
-  const uiReceipt = await uiMultiOrigin.export([ui])
+  // Same port, published separately so StartOS lists copyable MCP URLs to
+  // paste into Claude, Cursor, etc.
+  const mcp = sdk.createInterface(effects, {
+    name: i18n('MCP Server'),
+    id: 'mcp',
+    description: i18n(
+      'Model Context Protocol endpoint for AI agents (OAuth 2.1 sign-in)',
+    ),
+    type: 'api',
+    masked: false,
+    schemeOverride: null,
+    username: null,
+    path: '/.mcp',
+    query: {},
+  })
 
-  return [uiReceipt]
+  return [await origin.export([ui, mcp])]
 })

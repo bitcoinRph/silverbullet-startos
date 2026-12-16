@@ -11,6 +11,10 @@ export default {
     6: 'Obtener credenciales',
     7: 'Recupere su nombre de usuario y contraseña de SilverBullet',
     8: 'Recupere las credenciales de inicio de sesión de SilverBullet',
+    9: 'Servidor MCP',
+    10: 'Punto de conexión Model Context Protocol para agentes de IA (inicio de sesión OAuth 2.1)',
+    11: 'Configurar IA y búsqueda',
+    12: 'Activa o desactiva el servidor MCP, el entorno de agentes y la búsqueda semántica local',
   },
   de_DE: {
     0: 'SilverBullet wird gestartet',
@@ -22,6 +26,10 @@ export default {
     6: 'Zugangsdaten abrufen',
     7: 'Rufen Sie Ihren SilverBullet-Benutzernamen und Ihr Passwort ab',
     8: 'Rufen Sie Ihre SilverBullet-Anmeldedaten ab',
+    9: 'MCP-Server',
+    10: 'Model-Context-Protocol-Endpunkt für KI-Agenten (OAuth-2.1-Anmeldung)',
+    11: 'KI & Suche konfigurieren',
+    12: 'MCP-Server, Agenten-Laufzeit und lokale semantische Suche ein- oder ausschalten',
   },
   pl_PL: {
     0: 'Uruchamianie SilverBullet',
@@ -33,6 +41,10 @@ export default {
     6: 'Pobierz dane logowania',
     7: 'Pobierz nazwę użytkownika i hasło SilverBullet',
     8: 'Pobierz dane logowania do SilverBullet',
+    9: 'Serwer MCP',
+    10: 'Punkt Model Context Protocol dla agentów AI (logowanie OAuth 2.1)',
+    11: 'Konfiguruj AI i wyszukiwanie',
+    12: 'Włącz lub wyłącz serwer MCP, środowisko agentów i lokalne wyszukiwanie semantyczne',
   },
   fr_FR: {
     0: 'Démarrage de SilverBullet',
@@ -44,5 +56,9 @@ export default {
     6: 'Obtenir les identifiants',
     7: "Récupérez votre nom d'utilisateur et votre mot de passe SilverBullet",
     8: 'Récupérez vos identifiants de connexion SilverBullet',
+    9: 'Serveur MCP',
+    10: "Point d'accès Model Context Protocol pour les agents IA (connexion OAuth 2.1)",
+    11: "Configurer l'IA et la recherche",
+    12: "Activer ou désactiver le serveur MCP, l'environnement des agents et la recherche sémantique locale",
   },
 } satisfies Record<string, LangDict>

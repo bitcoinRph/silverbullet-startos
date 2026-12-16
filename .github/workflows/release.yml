@@ -120,6 +120,20 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
+      - name: Extract the pinned SilverBullet server for real-binary tests
+        # tests/provision.test.cjs provisions, migrates and probes a real
+        # server (API token, search, MCP) with the exact binary the package
+        # ships, instead of trusting assumptions about upstream behavior.
+        run: |
+          set -euo pipefail
+          image=$(grep -o "ghcr.io/silverbulletmd/silverbullet:[^']*" startos/manifest/index.ts)
+          docker pull --platform linux/amd64 "$image"
+          id=$(docker create --platform linux/amd64 "$image")
+          docker cp "$id:/silverbullet" "$RUNNER_TEMP/silverbullet"
+          docker rm "$id"
+          "$RUNNER_TEMP/silverbullet" --version
+          echo "SB_BINARY=$RUNNER_TEMP/silverbullet" >> "$GITHUB_ENV"
+
       - name: Test, type-check and build the JS bundle
         # start-cli reads the manifest from javascript/index.js, so the bundle
         # must exist before list-ingredients/pack run.

@@ -22,6 +22,7 @@ require.extensions['.ts'] = (module, filename) => {
 const { sdk } = require('../startos/sdk.ts')
 const { storeJson } = require('../startos/fileModels/store.json.ts')
 const utils = require('../startos/utils.ts')
+const prepare = require('../startos/prepareSpace.ts')
 const { main } = require('../startos/main.ts')
 const { initializeService } = require('../startos/init/initializeService.ts')
 const originalPath = storeJson.path
@@ -30,9 +31,16 @@ const originals = [
   sdk.Daemons.of,
   sdk.action.createOwnTask,
 ]
+const originalPrepare = prepare.prepareSpace
 let subcontainers = [],
   daemons = [],
-  tasks = []
+  tasks = [],
+  prepared = []
+// Provisioning itself runs against a real binary in provision.test.cjs.
+prepare.prepareSpace = async (...args) => {
+  prepared.push(args)
+  return 'admin'
+}
 sdk.SubContainer.of = async (...args) => {
   subcontainers.push(args)
   return {}
@@ -58,11 +66,13 @@ async function fixture(raw) {
   subcontainers = []
   daemons = []
   tasks = []
+  prepared = []
 }
 after(async () => {
   storeJson.path = originalPath
   utils.username = 'admin'
   ;[sdk.SubContainer.of, sdk.Daemons.of, sdk.action.createOwnTask] = originals
+  prepare.prepareSpace = originalPrepare
   if (root) await fs.rm(root, { recursive: true, force: true })
 })
 const invalid = [
@@ -128,23 +138,60 @@ for (const password of [
     await fixture(raw)
     await main({ effects })
     assert.equal(daemons.length, 1)
-    assert.equal(daemons[0].exec.env.SB_USER, `admin:${password}`)
+    // The password reaches upstream setup/migration unchanged.
+    assert.equal(prepared[0][1], password)
+    assert.equal(prepared[0][2], undefined, 'no token in this fixture')
+    assert.deepEqual(prepared[0][3], {
+      mcp: true,
+      runtimeApi: true,
+      semanticModel: 'granite-embedding-97m-multilingual-r2',
+    })
+    const env = daemons[0].exec.env
     assert.equal(daemons[0].exec.runAsInit, true)
-    assert.equal(daemons[0].exec.env.SB_FOLDER, '/data')
-    assert.equal(daemons[0].exec.env.SB_RUNTIME_API, '0')
-    // No stored API token in this fixture, so none is injected.
-    assert.equal(daemons[0].exec.env.SB_AUTH_TOKEN, undefined)
+    assert.equal(env.SB_FOLDER, '/data')
+    assert.equal(env.SB_UPDATE_CHECK, '0')
+    // Ignored (with warnings) by a configured 3.x server: never passed.
+    for (const legacy of ['SB_USER', 'SB_AUTH_TOKEN', 'SB_RUNTIME_API'])
+      assert.equal(env[legacy], undefined, legacy)
     assert.equal(subcontainers[0][2].build()[0].options.subpath, 'space')
     assert.equal(tasks.length, 0)
     assert.equal(await fs.readFile(storeJson.path, 'utf8'), raw)
   })
-test('injects the stored API token as SB_AUTH_TOKEN for the built-in API/MCP', async () => {
-  const raw = JSON.stringify({ password: 'valid-secret', apiToken: 'TOKEN123' })
+test('passes the stored API token and managed settings to provisioning', async () => {
+  const raw = JSON.stringify({
+    password: 'valid-secret',
+    apiToken: 'TOKEN123',
+    mcp: false,
+    agentRuntime: false,
+    semanticSearch: false,
+  })
   await fixture(raw)
   await main({ effects })
   assert.equal(daemons.length, 1)
-  assert.equal(daemons[0].exec.env.SB_AUTH_TOKEN, 'TOKEN123')
+  assert.equal(prepared[0][2], 'TOKEN123')
+  assert.deepEqual(prepared[0][3], {
+    mcp: false,
+    runtimeApi: false,
+    semanticModel: null,
+  })
   assert.equal(await fs.readFile(storeJson.path, 'utf8'), raw)
+})
+test('readiness uses upstream /.instance probe', async () => {
+  await fixture('{"password":"valid-secret"}')
+  await main({ effects })
+  const realFetch = global.fetch
+  const seen = []
+  global.fetch = async (url) => {
+    seen.push(String(url))
+    return new Response('{}', { status: 200 })
+  }
+  try {
+    const r = await daemons[0].ready.fn()
+    assert.equal(r.result, 'success')
+  } finally {
+    global.fetch = realFetch
+  }
+  assert.deepEqual(seen, ['http://127.0.0.1:3000/.instance'])
 })
 test('restore and rebuild never replace a valid store; changed password reaches next launch', async () => {
   await fixture('{"password":"original-test-secret"}')
@@ -155,8 +202,8 @@ test('restore and rebuild never replace a valid store; changed password reaches 
   await main({ effects })
   await storeJson.write(effects, { password: 'changed:test-secret' })
   await main({ effects })
-  assert.equal(daemons[0].exec.env.SB_USER, 'admin:original-test-secret')
-  assert.equal(daemons[1].exec.env.SB_USER, 'admin:changed:test-secret')
+  assert.equal(prepared[0][1], 'original-test-secret')
+  assert.equal(prepared[1][1], 'changed:test-secret')
 })
 test('fresh install generates a login password and API token accepted by startup', async () => {
   await fixture()
@@ -165,6 +212,6 @@ test('fresh install generates a login password and API token accepted by startup
   assert.match(store.password, /^[A-Za-z0-9]{22}$/)
   assert.match(store.apiToken, /^[A-Za-z0-9]{40}$/)
   await main({ effects })
-  assert.equal(daemons[0].exec.env.SB_USER, `admin:${store.password}`)
-  assert.equal(daemons[0].exec.env.SB_AUTH_TOKEN, store.apiToken)
+  assert.equal(prepared[0][1], store.password)
+  assert.equal(prepared[0][2], store.apiToken)
 })
