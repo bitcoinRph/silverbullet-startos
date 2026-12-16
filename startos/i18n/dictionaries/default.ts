@@ -17,6 +17,14 @@ const dict = {
 
   // init/initializeService.ts
   'Retrieve your SilverBullet login credentials': 8,
+
+  // interfaces.ts (MCP)
+  'MCP Server': 9,
+  'Model Context Protocol endpoint for AI agents (OAuth 2.1 sign-in)': 10,
+
+  // actions/configureAgents.ts
+  'Configure AI & Search': 11,
+  'Turn the MCP server, the agent runtime and local semantic search on or off': 12,
 } as const
 
 /**

@@ -1,23 +1,28 @@
 import { i18n } from './i18n'
 import { sdk } from './sdk'
-import { spaceDir, uiPort, username } from './utils'
-import { storeJson } from './fileModels/store.json'
+import {
+  managedSettings,
+  spaceDir,
+  spaceSubpath,
+  uiPort,
+  username,
+} from './utils'
+import { Store, storeJson } from './fileModels/store.json'
 import { getCredentials } from './actions/getCredentials'
+import { prepareSpace } from './prepareSpace'
 
 export const main = sdk.setupMain(async ({ effects }) => {
   console.info(i18n('Starting SilverBullet'))
 
   // Never launch without auth, including after a damaged/incomplete restore.
+  let store: Store | null
   let password: string | null | undefined
-  let apiToken: string | null | undefined
   try {
-    const store = await storeJson.read((s) => s).const(effects)
+    store = await storeJson.read((s) => s).const(effects)
     password = store?.password
-    apiToken = store?.apiToken
-    // Upstream AuthConfig::try_parse splits SB_USER at the FIRST colon:
-    // colons are valid in passwords, but not in the username. NUL cannot be
-    // represented in an exec environment. Reject blank credentials, not spaces
-    // within an otherwise valid password, and never normalize stored secrets.
+    // Upstream splits `user:pass` at the FIRST colon: colons are valid in
+    // passwords, but not in the username. NUL cannot be passed in argv/env.
+    // Reject blank credentials, and never normalize stored secrets.
     if (
       typeof username !== 'string' ||
       !username.trim() ||
@@ -46,17 +51,26 @@ export const main = sdk.setupMain(async ({ effects }) => {
     { imageId: 'silverbullet' },
     sdk.Mounts.of().mountVolume({
       volumeId: 'main',
-      subpath: 'space',
+      subpath: spaceSubpath,
       mountpoint: spaceDir,
       readonly: false,
     }),
     'silverbullet-sub',
   )
 
+  // SilverBullet 3 only serves a configured folder: provision or migrate it
+  // here, register the API token and apply the managed settings, all before
+  // the server reads them at boot.
+  await prepareSpace(
+    appSub,
+    password,
+    store?.apiToken,
+    managedSettings(store ?? null),
+  )
+
   return sdk.Daemons.of(effects).addDaemon('primary', {
     subcontainer: appSub,
     exec: {
-      // The upstream image's entrypoint launches the server; configure it via SB_* env.
       command: sdk.useEntrypoint(),
       // The upstream entrypoint uses tini, which must run as PID 1.
       runAsInit: true,
@@ -64,29 +78,30 @@ export const main = sdk.setupMain(async ({ effects }) => {
         SB_HOSTNAME: '0.0.0.0',
         SB_PORT: String(uiPort),
         SB_FOLDER: spaceDir,
-        SB_USER: `${username}:${password}`,
-        // The experimental Chromium-backed Runtime API stays off; it is not
-        // needed for notes, the file API, or the MCP server, and saves memory.
-        SB_RUNTIME_API: '0',
-        // Administrator API token for SilverBullet's built-in HTTP API and MCP
-        // server. SilverBullet's MCP server is enabled by default (SB_MCP=0
-        // would disable it); it is left on so AI agents can read and write the
-        // space over the /.mcp (OAuth 2.1) endpoint, served on this same port.
-        ...(apiToken ? { SB_AUTH_TOKEN: apiToken } : {}),
+        // StartOS delivers updates; skip upstream's daily call home.
+        SB_UPDATE_CHECK: '0',
       },
     },
     ready: {
       display: i18n('Web Interface'),
       fn: async () => {
         try {
-          const response = await fetch(`http://127.0.0.1:${uiPort}/.ping`, {
+          // Upstream's own container health probe: 200 in every boot mode,
+          // and the folder is already provisioned by the time we get here.
+          const response = await fetch(`http://127.0.0.1:${uiPort}/.instance`, {
             signal: AbortSignal.timeout(3000),
             redirect: 'error',
           })
-          if (response.status === 200 && (await response.text()) === 'OK')
-            return { result: 'success', message: 'SilverBullet is ready' }
+          if (response.status === 200)
+            return {
+              result: 'success',
+              message: i18n('The web interface is ready'),
+            }
         } catch {}
-        return { result: 'failure', message: 'SilverBullet is not ready' }
+        return {
+          result: 'failure',
+          message: i18n('The web interface is not ready'),
+        }
       },
     },
     requires: [],

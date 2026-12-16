@@ -1,12 +1,56 @@
+import { readFile } from 'node:fs/promises'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { username } from '../utils'
+import { spaceSubpath, username } from '../utils'
+
+async function urls(
+  effects: Parameters<typeof sdk.serviceInterface.getOwn>[0],
+  id: string,
+) {
+  try {
+    const iface = await sdk.serviceInterface.getOwn(effects, id).once()
+    return iface?.addressInfo?.nonLocal.format() ?? []
+  } catch {
+    return []
+  }
+}
+
+// Whether StartOS's admin account still exists in SilverBullet (it can be
+// renamed or removed from the Dashboard).
+async function adminPresent() {
+  try {
+    const users = JSON.parse(
+      await readFile(
+        sdk.volumes.main.subpath(`${spaceSubpath}/users.json`),
+        'utf8',
+      ),
+    )
+    return users?.[username]?.admin === true
+  } catch {
+    return null
+  }
+}
+
+const single = (
+  name: string,
+  description: string,
+  value: string,
+  masked = false,
+) => ({
+  type: 'single' as const,
+  name,
+  description,
+  value,
+  masked,
+  copyable: true,
+  qr: false,
+})
 
 export const getCredentials = sdk.Action.withoutInput(
   'get-credentials',
 
-  async ({ effects }) => ({
+  async () => ({
     name: i18n('Get Credentials'),
     description: i18n('Retrieve your SilverBullet login username and password'),
     warning: null,
@@ -17,54 +61,63 @@ export const getCredentials = sdk.Action.withoutInput(
 
   async ({ effects }) => {
     const store = await storeJson.read((s) => s).once()
-    const password = store?.password
-    const apiToken = store?.apiToken
+    const [mcpUrls, webUrls, present] = await Promise.all([
+      urls(effects, 'mcp'),
+      urls(effects, 'ui'),
+      adminPresent(),
+    ])
+    const mcpOn = store?.mcp ?? true
+
+    const notes = [
+      'Log in to SilverBullet with the username and password below.',
+      mcpOn
+        ? 'AI agents: add the MCP Server URL to your MCP client (Claude, Cursor, ...). It signs in through SilverBullet with OAuth 2.1, using the same username and password; the API token does not work for MCP.'
+        : 'The MCP server is off. Turn it on with the "Configure AI & Search" action.',
+      'Scripts and agents without OAuth can use the HTTP API with the API token as "Authorization: Bearer <token>": /.fs (read/write/delete files), /.search/query (search), /.help (API guide).',
+    ]
+    if (present === false)
+      notes.push(
+        `SilverBullet has no "${username}" admin account (it was renamed or removed, or a different admin was created in the setup wizard). Log in with that account instead; the password below does not apply to it. The API token is attached to that admin account.`,
+      )
 
     return {
       version: '1' as const,
       title: 'SilverBullet Credentials',
-      message:
-        'Use the username and password to log in to SilverBullet.\n\n' +
-        'For AI agents and automation, SilverBullet 3 exposes its HTTP API and a ' +
-        'built-in MCP (Model Context Protocol) server on the same address as the ' +
-        'web interface:\n' +
-        '• MCP endpoint (OAuth 2.1): <your SilverBullet URL>/.mcp\n' +
-        '• HTTP file API: <your SilverBullet URL>/.fs\n\n' +
-        'The API Token below is the administrator token (SB_AUTH_TOKEN). Send it ' +
-        'as an "Authorization: Bearer <token>" header to the HTTP API. Remote MCP ' +
-        'clients that support OAuth 2.1 (such as Claude) authorize through the ' +
-        'MCP endpoint and sign in with the username and password above.',
+      message: notes.join('\n\n'),
       result: {
         type: 'group',
         value: [
-          {
-            type: 'single',
-            name: 'Username',
-            description: 'SilverBullet login username.',
-            value: username,
-            masked: false,
-            copyable: true,
-            qr: false,
-          },
-          {
-            type: 'single',
-            name: 'Password',
-            description: 'SilverBullet login password.',
-            value: password ?? 'UNKNOWN',
-            masked: true,
-            copyable: true,
-            qr: false,
-          },
-          {
-            type: 'single',
-            name: 'API Token',
-            description:
-              'Administrator API token for the HTTP API and MCP server. Send as "Authorization: Bearer <token>".',
-            value: apiToken ?? 'UNKNOWN',
-            masked: true,
-            copyable: true,
-            qr: false,
-          },
+          single('Username', 'SilverBullet login username.', username),
+          single(
+            'Password',
+            'SilverBullet login password set by StartOS. Changing it in SilverBullet is not reflected here.',
+            store?.password ?? 'UNKNOWN',
+            true,
+          ),
+          single(
+            'API Token',
+            'Bearer token for the HTTP API (/.fs, /.search, /.help, /.runtime). Registered as the "startos" token of the admin account.',
+            store?.apiToken ?? 'UNKNOWN',
+            true,
+          ),
+          ...(mcpOn && mcpUrls.length
+            ? [
+                single(
+                  'MCP Server URL',
+                  'Paste into your MCP client.',
+                  mcpUrls[0],
+                ),
+              ]
+            : []),
+          ...(webUrls.length
+            ? [
+                single(
+                  'API Base URL',
+                  'Base for /.fs, /.search and /.help.',
+                  webUrls[0],
+                ),
+              ]
+            : []),
         ],
       },
     }

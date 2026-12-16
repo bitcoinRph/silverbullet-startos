@@ -69,7 +69,7 @@ export const v2_12_1_4 = VersionInfo.of({
   },
 })
 
-export const current = VersionInfo.of({
+export const v3_0_1_0 = VersionInfo.of({
   version: '3.0.1:0',
   releaseNotes: {
     en_US:
@@ -156,5 +156,20 @@ export const v2_12_1_0 = VersionInfo.of({
   migrations: {
     up: async ({ effects }) => {},
     down: IMPOSSIBLE,
+  },
+})
+
+export const current = VersionInfo.of({
+  version: '3.0.1:1',
+  releaseNotes: {
+    en_US:
+      'Makes SilverBullet 3 work with no manual steps. 3.0 removed single-space mode, so 3.0.1:0 opened the browser setup wizard (fresh installs) or the migration page (upgrades), and agents got 401s. The package now provisions the space with upstream’s setup command, or runs upstream’s own migration automatically (notes, offline-copy key and API token kept). It also registers the Get Credentials API token, turns on the MCP server, adds an MCP Server interface with copyable URLs, enables the agent runtime (Space Lua queries over tags, backlinks and tasks) and local semantic search, adds a Configure AI & Search action, uses upstream’s /.instance health probe, disables the update call-home, and leaves rebuildable search indexes, the embedding model and the browser profile out of backups.',
+  },
+  migrations: {
+    // Provisioning and settings are reconciled on every start in main.ts, so
+    // there is no data migration. A provisioned folder also boots under
+    // 3.0.1:0 (multi-space mode, which ignores its SB_* env), so down is safe.
+    up: async () => {},
+    down: async () => {},
   },
 })
