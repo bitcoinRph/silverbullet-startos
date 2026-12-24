@@ -1,7 +1,7 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 
-const shape = z.object({
+const shape = z.looseObject({
   password: z.string().optional().catch(undefined),
   // Registered on every start as the "startos" API token of the admin
   // account in SilverBullet's users.json (Bearer auth for /.fs, /.search, ...).

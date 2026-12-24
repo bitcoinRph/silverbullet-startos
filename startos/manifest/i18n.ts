@@ -18,16 +18,3 @@ export const long = {
   fr_FR:
     'SilverBullet est une application open source et auto-hébergée de gestion des connaissances personnelles. Elle combine un éditeur Markdown épuré avec aperçu en direct, des liens de type wiki, une base de données et un langage de requête intégrés, et un environnement de script Space Lua, transformant vos notes en un système programmable. Toutes vos notes sont stockées sous forme de fichiers Markdown bruts dans un seul dossier que vous contrôlez. SilverBullet 3 intègre un serveur MCP (Model Context Protocol) et une API HTTP, afin que les agents IA puissent rechercher, lire et écrire vos notes, avec une recherche sémantique locale optionnelle qui n’envoie jamais vos notes hors du serveur.',
 }
-
-export const alertInstall = {
-  en_US:
-    'SilverBullet is protected with a generated password. After installation, run the "Get Credentials" action to retrieve your username and password.',
-  es_ES:
-    'SilverBullet está protegido con una contraseña generada. Después de la instalación, ejecute la acción "Obtener credenciales" para recuperar su nombre de usuario y contraseña.',
-  de_DE:
-    'SilverBullet ist mit einem generierten Passwort geschützt. Führen Sie nach der Installation die Aktion „Zugangsdaten abrufen" aus, um Ihren Benutzernamen und Ihr Passwort zu erhalten.',
-  pl_PL:
-    'SilverBullet jest chroniony wygenerowanym hasłem. Po instalacji uruchom akcję „Pobierz dane logowania", aby uzyskać nazwę użytkownika i hasło.',
-  fr_FR:
-    "SilverBullet est protégé par un mot de passe généré. Après l'installation, exécutez l'action « Obtenir les identifiants » pour récupérer votre nom d'utilisateur et votre mot de passe.",
-}

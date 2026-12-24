@@ -159,7 +159,7 @@ export const v2_12_1_0 = VersionInfo.of({
   },
 })
 
-export const current = VersionInfo.of({
+export const v3_0_1_1 = VersionInfo.of({
   version: '3.0.1:1',
   releaseNotes: {
     en_US:
@@ -169,6 +169,27 @@ export const current = VersionInfo.of({
     // Provisioning and settings are reconciled on every start in main.ts, so
     // there is no data migration. A provisioned folder also boots under
     // 3.0.1:0 (multi-space mode, which ignores its SB_* env), so down is safe.
+    up: async () => {},
+    down: async () => {},
+  },
+})
+
+export const current = VersionInfo.of({
+  version: '3.0.1:2',
+  releaseNotes: {
+    en_US:
+      'Package-only update: builds the package with StartOS SDK 5.0.1, which fixes published advisories in the SDK (zod and fast-xml-parser). Needs StartOS 0.4.3 or later. The install alert is gone because the SDK no longer supports alerts; run "Get Credentials" after install as before. No change to SilverBullet, notes or credentials.',
+    es_ES:
+      'Actualización solo del paquete: compila el paquete con el SDK 5.0.1 de StartOS, que corrige avisos publicados en el SDK (zod y fast-xml-parser). Requiere StartOS 0.4.3 o posterior. Desaparece el aviso de instalación porque el SDK ya no admite avisos; ejecute "Obtener credenciales" tras instalar, como antes. No cambian SilverBullet, las notas ni las credenciales.',
+    de_DE:
+      'Reines Paket-Update: baut das Paket mit dem StartOS-SDK 5.0.1, das veröffentlichte Sicherheitshinweise im SDK (zod und fast-xml-parser) behebt. Benötigt StartOS 0.4.3 oder neuer. Der Installationshinweis entfällt, weil das SDK keine Hinweise mehr unterstützt; führen Sie nach der Installation wie bisher „Zugangsdaten abrufen“ aus. SilverBullet, Notizen und Zugangsdaten bleiben unverändert.',
+    pl_PL:
+      'Aktualizacja tylko pakietu: buduje pakiet z SDK StartOS 5.0.1, które usuwa opublikowane luki w SDK (zod i fast-xml-parser). Wymaga StartOS 0.4.3 lub nowszego. Znika alert instalacji, bo SDK nie obsługuje już alertów; po instalacji uruchom „Pobierz dane logowania”, jak dotąd. SilverBullet, notatki i dane logowania bez zmian.',
+    fr_FR:
+      'Mise à jour du paquet uniquement : construit le paquet avec le SDK StartOS 5.0.1, qui corrige des avis publiés dans le SDK (zod et fast-xml-parser). Nécessite StartOS 0.4.3 ou plus récent. L’alerte d’installation disparaît car le SDK ne prend plus en charge les alertes ; exécutez « Obtenir les identifiants » après l’installation, comme avant. SilverBullet, les notes et les identifiants ne changent pas.',
+  },
+  migrations: {
+    // Packaging-only change: no data migration in either direction.
     up: async () => {},
     down: async () => {},
   },

@@ -1,16 +1,17 @@
 import { readFile } from 'node:fs/promises'
+import { T } from '@start9labs/start-sdk'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { storeJson } from '../fileModels/store.json'
-import { spaceSubpath, username } from '../utils'
+import { spaceSubpath, uiHostId, uiPort, username } from '../utils'
 
-async function urls(
-  effects: Parameters<typeof sdk.serviceInterface.getOwn>[0],
-  id: string,
-) {
+async function urls(effects: T.Effects, id: string) {
   try {
-    const iface = await sdk.serviceInterface.getOwn(effects, id).once()
-    return iface?.addressInfo?.nonLocal.format() ?? []
+    const host = await sdk.host.getOwn(effects, uiHostId).once()
+    return (
+      host?.bindings[uiPort]?.interfaces[id]?.addressInfo.nonLocal.format() ??
+      []
+    )
   } catch {
     return []
   }
@@ -45,6 +46,7 @@ const single = (
   masked,
   copyable: true,
   qr: false,
+  launchable: false,
 })
 
 export const getCredentials = sdk.Action.withoutInput(

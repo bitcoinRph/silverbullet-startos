@@ -12,20 +12,22 @@ test('manifest pins SilverBullet 3.0.1 as a single image on the main volume only
   assert.ok(!manifest.includes("'index'"), 'index volume must be removed')
 })
 
-test('current package version is 3.0.1:1 and upgrade history is preserved', () => {
+test('current package version is 3.0.1:2 and upgrade history is preserved', () => {
   const versions = read('startos/versions/current.ts')
   assert.match(
     versions,
-    /export const current = VersionInfo\.of\(\{\s*version: '3\.0\.1:1'/,
+    /export const current = VersionInfo\.of\(\{\s*version: '3\.0\.1:2'/,
   )
-  // The previous head (2.12.1:4) is retained as a history node for migrations.
+  // Earlier heads (3.0.1:1, 2.12.1:4) are retained as history nodes for migrations.
+  assert.match(versions, /export const v3_0_1_1 = VersionInfo\.of\(/)
+  assert.ok(read('startos/versions/index.ts').includes('v3_0_1_1'))
   assert.match(versions, /export const v2_12_1_4 = VersionInfo\.of\(/)
   assert.ok(read('startos/versions/index.ts').includes('v2_12_1_4'))
 })
 
 test('PR build asserts the new manifest and no longer requires the wrapper', () => {
   const prBuild = read('.github/workflows/pr-build.yml')
-  assert.ok(prBuild.includes('assert "3.0.1:1" in s'))
+  assert.ok(prBuild.includes('assert "3.0.1:2" in s'))
   assert.ok(prBuild.includes('ref: ${{ github.event.pull_request.head.sha }}'))
   assert.ok(
     !prBuild.includes('memory-mcp'),
