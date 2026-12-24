@@ -1,9 +1,9 @@
 import { i18n } from './i18n'
 import { sdk } from './sdk'
-import { uiPort } from './utils'
+import { uiHostId, uiPort } from './utils'
 
 export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
-  const uiMulti = sdk.MultiHost.of(effects, 'ui-multi')
+  const uiMulti = sdk.MultiHost.of(effects, uiHostId)
   // StartOS terminates TLS and, for http binds, adds X-Forwarded-Proto: https.
   // SilverBullet derives each address's OAuth issuer and secure cookies from
   // that, so every address (.local, .onion, IP, domain) gets a correct

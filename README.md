@@ -49,6 +49,7 @@ Then, on every start, the package:
 | Actions | **Get Credentials**: username, password, API token, MCP and API URLs. **Configure AI & Search**: MCP, agent runtime and semantic search, all on by default. |
 | Backups | The `main` volume, without `space/search/indexes/`, `space/search/models/` or `space/.chrome-data/`. Those are rebuilt or downloaded again. |
 | Dependencies | None |
+| SDK | `@start9labs/start-sdk` 5.0.1. The package needs StartOS 0.4.3 or later. The SDK supplies TypeScript, Prettier and ncc. |
 
 ### Agent surfaces
 

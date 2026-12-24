@@ -50,7 +50,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     effects,
     { imageId: 'silverbullet' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'main',
+      volume: sdk.volumes.main,
       subpath: spaceSubpath,
       mountpoint: spaceDir,
       readonly: false,

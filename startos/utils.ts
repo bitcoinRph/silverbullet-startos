@@ -5,6 +5,7 @@ import type { ManagedSettings } from './provision'
 
 // Port SilverBullet's web server listens on inside the container (SB_PORT).
 export const uiPort = 3000
+export const uiHostId = 'ui-multi'
 
 // Loopback-only port for the short-lived server that runs a 2.x -> 3.x
 // migration before the real daemon starts.
