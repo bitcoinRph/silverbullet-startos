@@ -82,5 +82,6 @@ make x86                 # .s9pk
 
 CI copies `/silverbullet` out of the pinned image. It then runs the
 real-binary tests (fresh install, 2.x migration, restart, token, search, MCP
-discovery) before it builds any package. Every merge to `main` publishes a
-GitHub release.
+discovery) before it builds any package. Every merge to `main` that changes a
+file other than Markdown publishes a GitHub release. A Markdown-only merge does
+not start the release workflow (`paths-ignore: ['**/*.md']`).
